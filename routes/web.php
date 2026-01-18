@@ -7,6 +7,9 @@ use Laravel\Fortify\Features;
 Route::get('/', function () {
     return Inertia::render('Welcome', [
         'canRegister' => Features::enabled(Features::registration()),
+        'peerId' => session('peer_id'),
+        'matchedPeerId' => session('matched_peer_id'),
+        'isSearching' => session('is_searching', false),
     ]);
 })->name('home');
 
@@ -32,6 +35,28 @@ Route::post('lobby/search', function () {
     
     return back();
 })->name('lobby.search');
+
+Route::post('lobby/connect', function () {
+    $targetPeerId = request('targetPeerId');
+    
+    if (!$targetPeerId) {
+        return back()->withErrors(['targetPeerId' => 'Peer ID is required']);
+    }
+    
+    // Generate peer ID if not exists
+    if (!session('peer_id')) {
+        $peerId = 'peer_'.uniqid();
+        session(['peer_id' => $peerId]);
+    }
+    
+    // Set matched peer ID
+    session([
+        'matched_peer_id' => $targetPeerId,
+        'is_searching' => false,
+    ]);
+    
+    return back();
+})->name('lobby.connect');
 
 Route::post('lobby/cancel', function () {
     session(['is_searching' => false]);

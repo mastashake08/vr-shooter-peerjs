@@ -1,16 +1,61 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
+import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { dashboard, login, register } from '@/routes';
 
-withDefaults(
-    defineProps<{
-        canRegister: boolean;
-    }>(),
-    {
-        canRegister: true,
-    },
-);
+interface Props {
+    canRegister: boolean;
+    peerId?: string;
+    matchedPeerId?: string;
+    isSearching?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+    canRegister: true,
+    peerId: undefined,
+    matchedPeerId: undefined,
+    isSearching: false,
+});
+
+const manualPeerId = ref('');
+
+const isMatched = computed(() => !!props.matchedPeerId);
+const status = computed(() => {
+    if (isMatched.value) return 'matched';
+    if (props.isSearching) return 'searching';
+    return 'idle';
+});
+
+const findMatch = () => {
+    router.post('/lobby/search', {}, { preserveScroll: true });
+};
+
+const cancelSearch = () => {
+    router.post('/lobby/cancel', {}, { preserveScroll: true });
+};
+
+const connectToPeer = () => {
+    if (!manualPeerId.value.trim()) return;
+    
+    router.post('/lobby/connect', {
+        targetPeerId: manualPeerId.value.trim(),
+    }, { preserveScroll: true });
+};
+
+const startGame = () => {
+    router.visit('/game');
+};
 </script>
 
 <template>
@@ -22,7 +67,7 @@ withDefaults(
         class="flex min-h-screen flex-col items-center bg-[#FDFDFC] p-6 text-[#1b1b18] lg:justify-center lg:p-8 dark:bg-[#0a0a0a]"
     >
         <header
-            class="mb-6 w-full max-w-[335px] text-sm not-has-[nav]:hidden lg:max-w-4xl"
+            class="mb-6 w-full max-w-[335px] text-sm lg:max-w-4xl"
         >
             <nav class="flex items-center justify-end gap-4">
                 <Link
@@ -49,6 +94,132 @@ withDefaults(
                 </template>
             </nav>
         </header>
+        
+        <!-- VR Game Matchmaking Section -->
+        <div class="flex w-full max-w-[335px] lg:max-w-4xl justify-center mb-8">
+            <Card class="w-full">
+                <CardHeader>
+                    <CardTitle class="text-2xl">VR Sniper Arena</CardTitle>
+                    <CardDescription>
+                        1v1 peer-to-peer multiplayer sniper game
+                    </CardDescription>
+                </CardHeader>
+                <CardContent class="space-y-6">
+                    <!-- Status Display -->
+                    <div class="text-center space-y-2">
+                        <div
+                            v-if="status === 'idle'"
+                            class="text-muted-foreground"
+                        >
+                            Ready to find an opponent
+                        </div>
+                        <div
+                            v-else-if="status === 'searching'"
+                            class="space-y-2"
+                        >
+                            <div class="text-lg font-medium">
+                                Searching for opponent...
+                            </div>
+                            <div class="flex justify-center">
+                                <div
+                                    class="h-2 w-32 bg-muted rounded-full overflow-hidden"
+                                >
+                                    <div
+                                        class="h-full bg-primary animate-pulse"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else-if="status === 'matched'" class="space-y-2">
+                            <div class="text-lg font-medium text-green-600 dark:text-green-400">
+                                Opponent Found!
+                            </div>
+                            <div class="text-sm text-muted-foreground">
+                                Ready to enter the arena
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Peer ID Display -->
+                    <div
+                        v-if="peerId"
+                        class="p-3 bg-muted rounded-md text-center"
+                    >
+                        <div class="text-xs text-muted-foreground mb-1">
+                            Your Peer ID
+                        </div>
+                        <div class="font-mono text-sm">{{ peerId }}</div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="space-y-2">
+                        <Button
+                            v-if="status === 'idle'"
+                            @click="findMatch"
+                            class="w-full"
+                            size="lg"
+                        >
+                            Find Match
+                        </Button>
+                        <Button
+                            v-else-if="status === 'searching'"
+                            @click="cancelSearch"
+                            variant="outline"
+                            class="w-full"
+                            size="lg"
+                        >
+                            Cancel Search
+                        </Button>
+                        <Button
+                            v-else-if="status === 'matched'"
+                            @click="startGame"
+                            class="w-full"
+                            size="lg"
+                        >
+                            Enter VR Arena
+                        </Button>
+                    </div>
+
+                    <!-- Manual Connection -->
+                    <div v-if="status === 'idle'" class="pt-4 border-t space-y-3">
+                        <div class="text-center text-sm text-muted-foreground">
+                            Or connect directly to a friend
+                        </div>
+                        <div class="space-y-2">
+                            <Label for="peer-id-input">Opponent's Peer ID</Label>
+                            <div class="flex gap-2">
+                                <Input
+                                    id="peer-id-input"
+                                    v-model="manualPeerId"
+                                    placeholder="peer_abc123xyz..."
+                                    class="flex-1"
+                                    @keyup.enter="connectToPeer"
+                                />
+                                <Button
+                                    @click="connectToPeer"
+                                    :disabled="!manualPeerId.trim()"
+                                >
+                                    Connect
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Info Section -->
+                    <div class="pt-4 border-t space-y-2">
+                        <div class="text-sm text-muted-foreground">
+                            <p class="font-medium mb-1">Requirements:</p>
+                            <ul class="list-disc list-inside space-y-1 text-xs">
+                                <li>WebXR-compatible VR headset</li>
+                                <li>Stable internet connection</li>
+                                <li>P2P connection enabled</li>
+                            </ul>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+        
         <div
             class="flex w-full items-center justify-center opacity-100 transition-opacity duration-750 lg:grow starting:opacity-0"
         >
